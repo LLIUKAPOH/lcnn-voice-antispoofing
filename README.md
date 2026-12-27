@@ -7,7 +7,21 @@
 
 **STC-LCNN** is a light convolutional network that distinguishes genuine speech from synthesized or voice-converted speech. This PyTorch implementation produces one score per recording on [ASVspoof 2019 Logical Access](https://doi.org/10.7488/ds/2555). Higher scores favor genuine speech.
 
-[How it works](#how-it-works) · [Evaluate a checkpoint](#evaluate-a-checkpoint) · [Training](#training) · [Model code](src/model/lcnn.py) · [Paper](https://www.isca-archive.org/interspeech_2019/lavrentyeva19_interspeech.html)
+[Dev results](#development-results) · [How it works](#how-it-works) · [Evaluate a checkpoint](#evaluate-a-checkpoint) · [Training](#training) · [Model code](src/model/lcnn.py) · [Paper](https://www.isca-archive.org/interspeech_2019/lavrentyeva19_interspeech.html)
+
+## Development results
+
+We selected the checkpoint on the [ASVspoof 2019 LA development split](src/configs/datasets/train.yaml) (`dev`). These scores describe that split only. The training log contains no scores for the held-out `eval` split.
+
+| Epoch | EER ↓ | Accuracy ↑ |
+|:---|---:|---:|
+| 1 · First | 2.7550% | 84.87% |
+| **29 · Selected** | **0.0000%** | **100.00%** |
+| 30 · Final | 0.1172% | 97.62% |
+
+EER first reached zero at epoch 9. The [trainer](src/trainer/base_trainer.py) updates `model_best.pth` on ties, so epoch 29 was the last checkpoint to match that minimum.
+
+[All 30 epochs (CSV)](.github/assets/dev-metrics.csv) · Comet ML run `stc-lcnn-fft1724-b32-crop-softweights` · July 2026
 
 ## How it works
 
@@ -27,7 +41,7 @@ At each time–frequency position, two channels compete. The larger value surviv
 
 The [classifier score](src/trainer/inferencer.py) is the difference between two logits, `bona_fide − spoof`. A positive value favors genuine speech, a negative value favors a spoof, and zero means a tie.
 
-**Accuracy** uses whichever logit is larger. **Equal error rate (EER)** varies the threshold to find where the rate of accepting spoofs comes closest to the rate of rejecting genuine recordings. The [implementation](src/metrics/classification.py) reports the average of those two rates as a percentage. Lower EER is better.
+**Accuracy** is the [mean of batch accuracies](src/metrics/tracker.py) using the larger logit to predict each label. **Equal error rate (EER)** varies the threshold to find where the rate of accepting spoofs comes closest to the rate of rejecting genuine recordings. The [implementation](src/metrics/classification.py) reports the average of those two rates as a percentage. Lower EER is better.
 
 ## Evaluate a checkpoint
 
