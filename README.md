@@ -7,11 +7,25 @@
 
 **STC-LCNN** is a light convolutional network that distinguishes genuine speech from synthesized or voice-converted speech. This PyTorch implementation produces one score per recording on [ASVspoof 2019 Logical Access](https://doi.org/10.7488/ds/2555). Higher scores favor genuine speech.
 
-[Dev results](#development-results) · [How it works](#how-it-works) · [Evaluate a checkpoint](#evaluate-a-checkpoint) · [Training](#training) · [Model code](src/model/lcnn.py) · [Paper](https://www.isca-archive.org/interspeech_2019/lavrentyeva19_interspeech.html)
+[Results](#results) · [How it works](#how-it-works) · [Evaluate a checkpoint](#evaluate-a-checkpoint) · [Training](#training) · [Model code](src/model/lcnn.py) · [Paper](https://www.isca-archive.org/interspeech_2019/lavrentyeva19_interspeech.html)
 
-## Development results
+## Results
 
-We selected the checkpoint on the [ASVspoof 2019 LA development split](src/configs/datasets/train.yaml) (`dev`). These scores describe that split only. The training log contains no scores for the held-out `eval` split.
+On **ASVspoof 2019 LA `eval`**, all 71,237 saved scores matched a unique recording in the [evaluation protocol](https://github.com/Blinorot/deep-learning-research/blob/summer_2026/hw/ASVspoof2019.LA.cm.eval.trl.txt). The score file does not identify the checkpoint that produced it.
+
+| Metric | Held-out result | How to read it |
+|:---|---:|:---|
+| [Equal error rate](https://github.com/Blinorot/deep-learning-research/blob/summer_2026/hw/calculate_eer.py) ↓ | **5.0048%** | False acceptance and false rejection were both about 5% at a threshold near +3.99. |
+| Accuracy at zero ↑ | **59.69%** | Treating every positive score as genuine classified 42,524 of 71,237 recordings correctly. |
+
+**Why the gap?** At zero, the classifier rejected only 2 of 7,355 genuine recordings but accepted 28,711 of 63,882 spoofs (44.94%). Spoofs account for 89.68% of this split, so those errors dominate accuracy.
+
+The EER threshold comes from sweeping the labeled `eval` scores. For deployment, choose a threshold on separate development data based on the acceptable false acceptance rate, then freeze it before evaluation.
+
+<details>
+<summary><strong>Development results and checkpoint selection</strong></summary>
+
+The training run used [`dev`](src/configs/datasets/train.yaml) for checkpoint selection. Its 100% accuracy at epoch 29 applies only to that split.
 
 | Epoch | EER ↓ | Accuracy ↑ |
 |:---|---:|---:|
@@ -22,6 +36,8 @@ We selected the checkpoint on the [ASVspoof 2019 LA development split](src/confi
 EER first reached zero at epoch 9. The [trainer](src/trainer/base_trainer.py) updates `model_best.pth` on ties, so epoch 29 was the last checkpoint to match that minimum.
 
 [All 30 epochs (CSV)](.github/assets/dev-metrics.csv) · Comet ML run `stc-lcnn-fft1724-b32-crop-softweights` · July 2026
+
+</details>
 
 ## How it works
 
@@ -41,7 +57,9 @@ At each time–frequency position, two channels compete. The larger value surviv
 
 The [classifier score](src/trainer/inferencer.py) is the difference between two logits, `bona_fide − spoof`. A positive value favors genuine speech, a negative value favors a spoof, and zero means a tie.
 
-**Accuracy** is the [mean of batch accuracies](src/metrics/tracker.py) using the larger logit to predict each label. **Equal error rate (EER)** varies the threshold to find where the rate of accepting spoofs comes closest to the rate of rejecting genuine recordings. The [implementation](src/metrics/classification.py) reports the average of those two rates as a percentage. Lower EER is better.
+The training and inference logs report the [mean of batch accuracies](src/metrics/tracker.py). The held-out accuracy above counts each recording equally.
+
+To compute **equal error rate (EER)**, we vary the threshold to find where the rate of accepting spoofs comes closest to the rate of rejecting genuine recordings. The [implementation](src/metrics/classification.py) reports the average of those two rates as a percentage. Lower EER is better.
 
 ## Evaluate a checkpoint
 
@@ -62,7 +80,7 @@ python inference.py \
   inferencer.output_file=scores.csv
 ```
 
-The command writes `utterance_id` and `score` to `outputs/eval/scores.csv` without a header row. The [eval partition](src/configs/datasets/eval.yaml) uses the loader name `val`, so [inference](inference.py) prints `val_accuracy` and `val_EER`.
+The command writes `utterance_id` and `score` to `outputs/eval/scores.csv` without a header row. During training, the loader named `val` reads `dev`. The [eval partition](src/configs/datasets/eval.yaml) uses the loader name `val`, so [inference](inference.py) prints `val_accuracy` and `val_EER`.
 
 ## Training
 
