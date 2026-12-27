@@ -47,12 +47,6 @@ The orange waveform above tracks amplitude over time. The bright bands in the sp
 2. **Spectrogram** · The [log-power STFT](src/transforms/stft.py) uses a 1,724-sample Blackman window and a 130-sample hop. Each recording becomes **863 frequency bins × 600 frames**. Training crops long inputs at random. Evaluation takes the first 600 frames. Short inputs repeat to fill the window.
 3. **Classification** · Nine convolutional layers with Max-Feature-Map and four pooling stages produce a `32 × 53 × 37` feature tensor. The [LCNN](src/model/lcnn.py) reduces it to an 80-dimensional embedding and returns two logits.
 
-### Max-Feature-Map in one example
-
-At each time–frequency position, two channels compete. The larger value survives. In the bottom-right cell of this example, **−1 wins over −3**. The operation halves the number of channels while preserving the grid.
-
-![Two example feature maps and their elementwise maximum. The first row of the output is 5, 7, 6 and the second is 4, 8, −1.](.github/assets/max-feature-map.svg)
-
 ### Reading the score
 
 The [classifier score](src/trainer/inferencer.py) is the difference between two logits, `bona_fide − spoof`. A positive value favors genuine speech, a negative value favors a spoof, and zero means a tie.
